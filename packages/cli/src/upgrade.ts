@@ -61,7 +61,10 @@ export function detectInstallMethod(paths: readonly string[], compiled: boolean)
 }
 
 function parseVersion(version: string) {
-  const [core = "", pre] = version.replace(/^v/, "").split("-", 2);
+  const stripped = version.replace(/^v/, "");
+  const hyphen = stripped.indexOf("-");
+  const core = hyphen === -1 ? stripped : stripped.slice(0, hyphen);
+  const pre = hyphen === -1 ? undefined : stripped.slice(hyphen + 1);
   const [major = 0, minor = 0, patch = 0] = core.split(".").map(Number);
   return { core: [major, minor, patch], pre: pre?.split(".") };
 }

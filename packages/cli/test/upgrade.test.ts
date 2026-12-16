@@ -63,6 +63,13 @@ describe("factory upgrade arguments and detection", () => {
     expect(compareVersions("1.0.0-rc.2", "1.0.0-rc.10")).toBe(-1);
     expect(compareVersions("1.0.0-alpha", "1.0.0-alpha.1")).toBe(-1);
     expect(compareVersions("1.0.0-1", "1.0.0-alpha")).toBe(-1);
+    // Hyphens inside a prerelease identifier are part of it, not separators:
+    // "alpha-2" and "alpha-10" are single alphanumeric identifiers.
+    expect(compareVersions("1.0.0-alpha-2", "1.0.0-alpha-10")).toBe(1);
+    expect(compareVersions("1.0.0-alpha-10", "1.0.0-alpha-2")).toBe(-1);
+    expect(compareVersions("1.0.0-rc-1", "1.0.0-rc")).toBe(1);
+    expect(compareVersions("1.0.0-rc", "1.0.0-rc-1")).toBe(-1);
+    expect(compareVersions("1.0.0-alpha-1", "1.0.0-alpha-1")).toBe(0);
   });
 
   it("maps platforms to the eight release targets", () => {
