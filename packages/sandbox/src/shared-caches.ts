@@ -176,10 +176,10 @@ export function dirSizeBytes(root: string, maxEntries = 20_000): number {
     } catch {
       continue;
     }
+    seen++;
     if (st.isSymbolicLink()) continue;
     if (st.isFile()) {
       total += st.size;
-      seen++;
       continue;
     }
     if (st.isDirectory()) {
@@ -190,7 +190,7 @@ export function dirSizeBytes(root: string, maxEntries = 20_000): number {
         continue;
       }
       for (const name of names) {
-        if (seen >= maxEntries) break;
+        if (seen + stack.length >= maxEntries) break;
         stack.push(join(cur, name));
       }
     }

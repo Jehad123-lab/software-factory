@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  dirSizeBytes,
   materializeSharedCaches,
   parseWorktreePorcelain,
   pruneStaleWorktrees,
@@ -158,5 +159,23 @@ describe("Worktree disk scanner & safe pruner", () => {
     ]);
     expect(existsSync(join(real, "wt-stale"))).toBe(false);
     expect(existsSync(join(real, "wt-active"))).toBe(true);
+  });
+});
+
+describe("dirSizeBytes", () => {
+  it("sums file sizes and bounds traversal by entries, directories included", () => {
+    const root = mkdtempSync(join(tmpdir(), "sf-dirsize-test-"));
+    temps.push(root);
+    mkdirSync(join(root, "aaaa-file"), { recursive: true });
+    writeFileSync(join(root, "aaaa-file", "data.bin"), Buffer.alloc(100));
+    for (let i = 0; i < 50; i++) {
+      mkdirSync(join(root, `b${String(i).padStart(2, "0")}`), { recursive: true });
+    }
+    expect(dirSizeBytes(root)).toBe(100);
+    // The bound counts every visited entry: with maxEntries=10 the walk must
+    // stop inside the empty directories instead of scanning all of them to
+    // reach the file. Counting files only would walk the whole tree.
+    expect(dirSizeBytes(root, 10)).toBe(0);
+    expect(dirSizeBytes(join(root, "missing"))).toBe(0);
   });
 });
