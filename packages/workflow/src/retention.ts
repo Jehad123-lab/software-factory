@@ -235,10 +235,12 @@ export function startRetentionSweeper(
     while (dirty && !closed) {
       dirty = false;
       let after: string | undefined;
+      const seen = new Set<string>();
       do {
         const p = await page(after, limit);
-        if (p.refs.length > limit || (after !== undefined && p.next === after))
+        if (p.refs.length > limit || (p.next !== undefined && seen.has(p.next)))
           throw new Error("invalid retention page");
+        if (p.next !== undefined) seen.add(p.next);
         await sweepRetention(p.refs, limit, transaction);
         after = p.next;
       } while (after !== undefined && !closed);

@@ -12,6 +12,7 @@ import {
   type Expiry,
   retentionExpiry,
   retentionIntents,
+  startRetentionSweeper,
   sweepRetention,
   validRetention,
   withinRetentionCeiling,
@@ -250,4 +251,43 @@ it("serializes publication and collection on the same bytes, and rechecks livene
   await publication;
   expect(await collection).toBe(false);
   expect(unlinked).toBe(false);
+});
+
+it("rejects a retention scan whose page cursors cycle back to an earlier cursor", async () => {
+  const errors: unknown[] = [];
+  let calls = 0;
+  const cycling = startRetentionSweeper(
+    async (after) => {
+      calls++;
+      if (calls > 10) throw new Error("cursor cycle was not detected");
+      return { refs: [], next: after === "a" ? "b" : "a" };
+    },
+    async () => {
+      throw new Error("no refs expected");
+    },
+    (error) => errors.push(error),
+  );
+  for (let i = 0; i < 100 && errors.length === 0; i++)
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  await cycling.close();
+  expect(calls).toBeLessThanOrEqual(3);
+  expect(errors).toEqual([new Error("invalid retention page")]);
+
+  const terminatingErrors: unknown[] = [];
+  let terminatingCalls = 0;
+  const terminating = startRetentionSweeper(
+    async (after) => {
+      terminatingCalls++;
+      return after === "b" ? { refs: [] } : { refs: [], next: after === undefined ? "a" : "b" };
+    },
+    async () => {
+      throw new Error("no refs expected");
+    },
+    (error) => terminatingErrors.push(error),
+  );
+  for (let i = 0; i < 100 && terminatingCalls < 3; i++)
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  await terminating.close();
+  expect(terminatingCalls).toBe(3);
+  expect(terminatingErrors).toEqual([]);
 });
