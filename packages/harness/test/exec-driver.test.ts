@@ -413,3 +413,41 @@ describe("exec driver: a sandbox whose spawn never returns", () => {
     expect(result.diagnostics.exitSignal).toBe("abandoned");
   });
 });
+
+describe("exec driver: a sandbox whose spawn throws", () => {
+  it("a rejecting spawn is a failed turn, and the next turn still runs", async () => {
+    const runner: ProcessRunner = {
+      spawn: () => Promise.reject(new Error("sandbox exploded")),
+    };
+    const driver = createExecDriver({ protocol: claudeCodeProtocol(), runner });
+    const started = await driver.start(spec());
+    if (!started.ok) throw new Error(started.error.message);
+    const first = await runOneTurn(started.value, "hi");
+    expect(first.result.status).toBe("failed");
+    expect(first.result.error?.code).toBe("spawn_failed");
+    expect(first.result.error?.message).toContain("sandbox exploded");
+    expect(checkEventInvariants(first.events)).toEqual([]);
+    // The session is not wedged: a later turn is accepted, not turn_in_progress.
+    const second = await runOneTurn(started.value, "again");
+    expect(second.result.turn).toBe(2);
+    expect(second.result.error?.code).toBe("spawn_failed");
+    await started.value.close();
+  });
+
+  it("a synchronously throwing spawn is a failed turn too", async () => {
+    const runner: ProcessRunner = {
+      spawn: () => {
+        throw new Error("sandbox exploded");
+      },
+    };
+    const driver = createExecDriver({ protocol: claudeCodeProtocol(), runner });
+    const started = await driver.start(spec());
+    if (!started.ok) throw new Error(started.error.message);
+    const { events, result } = await runOneTurn(started.value, "hi");
+    expect(result.status).toBe("failed");
+    expect(result.error?.code).toBe("spawn_failed");
+    expect(result.error?.message).toContain("sandbox exploded");
+    expect(checkEventInvariants(events)).toEqual([]);
+    await started.value.close();
+  });
+});

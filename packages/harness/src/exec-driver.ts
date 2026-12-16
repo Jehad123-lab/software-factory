@@ -293,9 +293,20 @@ function createExecSession(
           : { ...spec.env, ...invocation.env, ...options.extraEnv },
         stdin: invocation.stdin,
       };
-      const spawning = protocol.spawn
-        ? protocol.spawn(runner, spawn, turnInput)
-        : runner.spawn(spawn);
+      // A runner that throws or rejects instead of returning `{ ok: false }`
+      // is still just a failed spawn: `result` must never reject.
+      const spawning = (async (): Promise<SpawnResult> => {
+        try {
+          return await (protocol.spawn
+            ? protocol.spawn(runner, spawn, turnInput)
+            : runner.spawn(spawn));
+        } catch (error) {
+          return {
+            ok: false,
+            error: { message: error instanceof Error ? error.message : String(error) },
+          };
+        }
+      })();
       let gaveUp = false;
       const spawned = await Promise.race([
         spawning,
@@ -416,11 +427,12 @@ function createExecSession(
         for (const e of events) queue.push(guard ? redactDeep(e, guard.redact) : e);
       });
       active = running;
-      const result = running.done.then((r) => {
-        queue.close();
-        active = undefined;
-        return guard ? redactDeep(r, guard.redact) : r;
-      });
+      const result = running.done
+        .then((r) => (guard ? redactDeep(r, guard.redact) : r))
+        .finally(() => {
+          queue.close();
+          active = undefined;
+        });
       return ok({ turn, events: queue.iterable, result });
     },
     async interrupt() {
