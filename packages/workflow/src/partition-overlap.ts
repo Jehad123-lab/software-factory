@@ -92,9 +92,12 @@ function parseClass(chars: string[], start: number): { set: CharSet; next: numbe
     }
     const low = char.codePointAt(0) as number;
     if (chars[i + 1] === "-" && i + 2 < chars.length && chars[i + 2] !== "]") {
-      const high = (chars[i + 2] as string).codePointAt(0) as number;
+      // The high endpoint may be escaped ("[a-\]]" ends the range at "]"), so resolve
+      // "\x" to x instead of taking the backslash itself as the endpoint.
+      const escaped = chars[i + 2] === "\\" && i + 3 < chars.length;
+      const high = (chars[escaped ? i + 3 : i + 2] as string).codePointAt(0) as number;
       ranges.push([Math.min(low, high), Math.max(low, high)]);
-      i += 3;
+      i += escaped ? 4 : 3;
     } else {
       ranges.push([low, low]);
       i++;

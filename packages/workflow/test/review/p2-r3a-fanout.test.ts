@@ -149,6 +149,11 @@ describe("R3a H7: a path belongs to one partition", () => {
     expect(globsMayOverlap("a/**/z.ts", "a/**/y.ts")).toBe(true);
     expect(globsMayOverlap("a/*/z.ts", "a/*/y.ts")).toBe(false);
     expect(globsMayOverlap("a/*/z", "a/b/*")).toBe(true);
+    // An escaped character can end a class range, as in the gates' matcher.
+    expect(globsMayOverlap("[a-\\-]", "A")).toBe(true);
+    expect(globsMayOverlap("[a-\\]]", "]")).toBe(true);
+    expect(globsMayOverlap("[a-\\]]", "A")).toBe(false);
+    expect(globsMayOverlap("[a-\\\\]", "\\")).toBe(true);
   });
 
   it("disqualifies a branch whose changed path another partition also owns, from a run pinned before the check", async () => {

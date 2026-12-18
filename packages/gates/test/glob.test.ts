@@ -37,6 +37,15 @@ describe("globs", () => {
     ["v[0-9].txt", ["v1.txt"], ["va.txt", "v10.txt"]],
     ["v[!0-9].txt", ["va.txt"], ["v1.txt"]],
     ["[]x].txt", ["].txt", "x.txt"], ["a.txt"]],
+    // An escaped character can end a range: the escape, not the backslash, is the endpoint.
+    ["[a-\\-]", ["A", "-", "0", "a"], ["~"]],
+    ["[a-\\]]", ["]", "^", "a"], ["A", "a]"]],
+    ["[a-\\\\]", ["\\", "^", "a"], ["A"]],
+    ["[!a-\\-]", ["~"], ["A", "-"]],
+    // A "-" right before the closing bracket is a literal member, escaped or not.
+    ["[a-]", ["a", "-"], ["b"]],
+    // Escaping the only "]" leaves the class unterminated, so the "[" is literal.
+    ["[a-\\]", ["[a-]"], ["a", "^"]],
     ["{auth,billing}/**", ["auth/a.ts", "billing/b.ts"], ["infra/a.ts"]],
     ["src/{a,b/{c,d}}.ts", ["src/a.ts", "src/b/c.ts", "src/b/d.ts"], ["src/b.ts", "src/c.ts"]],
     ["{single}/x", ["{single}/x"], ["single/x"]],
